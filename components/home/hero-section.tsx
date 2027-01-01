@@ -17,7 +17,7 @@ const products: ProductCard[] = [
   {
     label: "Cohort 01 · Graduated",
     title: "Creator Fellowship",
-    meta: "13 weeks. 12 fellows. 6 real projects.",
+    meta: "16 weeks. 12 fellows. 6 real projects.",
     href: "/creator-fellowship/cohort-1",
     icon: Sparkles,
     iconClass: "border-ambixous-neon/30 text-ambixous-neon",

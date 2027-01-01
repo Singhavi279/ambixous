@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db"
+import { acfIdPrefix } from "@/lib/certificate-rules"
 
 export interface Certificate {
     id: string
@@ -100,6 +101,17 @@ export async function setCertificateRevoked(id: string, revoked: boolean): Promi
         args: [revoked ? new Date().toISOString() : null, id],
     })
     return result.rowsAffected > 0
+}
+
+/**
+ * The next ACF ID. The MMYY part follows the issue date; the serial runs
+ * across the whole cohort, so no two fellows share a number.
+ */
+export async function generateAcfId(issuedAt: string): Promise<string> {
+    const db = await getDb()
+    const result = await db.execute("SELECT id FROM certificates WHERE id LIKE 'ACFC1%'")
+    const max = result.rows.reduce((m, r) => Math.max(m, Number(String(r.id).slice(-3)) || 0), 0)
+    return `${acfIdPrefix(issuedAt)}${String(max + 1).padStart(3, "0")}`
 }
 
 /** The next ID for this month (India time): AMBX + month + 2-digit year + 4-digit count. */

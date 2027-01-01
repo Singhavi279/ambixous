@@ -6,7 +6,7 @@ import {
     toPublicCertificate,
     updateCertificate,
 } from "@/lib/certificates"
-import { CERT_ID_PATTERN, validateCertificate } from "@/lib/certificate-rules"
+import { ACF_DESIGNATION, ACF_END, ACF_START, isCertificateId, programOf, validateCertificate } from "@/lib/certificate-rules"
 
 export const dynamic = "force-dynamic"
 
@@ -17,7 +17,7 @@ const notFound = () => NextResponse.json({ error: "Certificate not found" }, { s
 // GET /api/certificates/[id] - Fetch single certificate (public)
 export async function GET(_request: NextRequest, { params }: Params) {
     const { id } = await params
-    if (!CERT_ID_PATTERN.test(id)) return notFound()
+    if (!isCertificateId(id)) return notFound()
 
     try {
         const certificate = await getCertificateById(id)
@@ -36,7 +36,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     const { id } = await params
-    if (!CERT_ID_PATTERN.test(id)) return notFound()
+    if (!isCertificateId(id)) return notFound()
 
     let body: Record<string, unknown>
     try {
@@ -58,6 +58,11 @@ export async function PATCH(request: NextRequest, { params }: Params) {
                 tenureStart: str(body.tenureStart),
                 tenureEnd: str(body.tenureEnd),
                 issuedAt: str(body.issuedAt),
+            }
+            if (programOf(id) === "acf") {
+                input.designation = ACF_DESIGNATION
+                input.tenureStart = ACF_START
+                input.tenureEnd = ACF_END
             }
             const invalid = validateCertificate(input)
             if (invalid) return NextResponse.json({ error: invalid }, { status: 400 })

@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react"
 import { Check, AlertTriangle, RefreshCw, Plus, ExternalLink } from "lucide-react"
 import type { CertificateFormData, FormMode } from "@/app/certify/page"
-import { CERT_ID_PATTERN, LIMITS, validateCertificate } from "@/lib/certificate-rules"
+import { isCertificateId, LIMITS, validateCertificate, type Program } from "@/lib/certificate-rules"
 
 interface CertificateFormProps {
+    program: Program
     formData: CertificateFormData
     onFormChange: (data: CertificateFormData) => void
     mode: FormMode
@@ -28,6 +29,7 @@ const inputClass = `w-full px-4 py-3 rounded-lg bg-white/5 border border-white/1
     transition-all duration-200`
 
 export function CertificateForm({
+    program,
     formData,
     onFormChange,
     mode,
@@ -47,7 +49,7 @@ export function CertificateForm({
     // For a new certificate, warn if a typed ID is already taken.
     useEffect(() => {
         setDuplicateWarning(false)
-        if (mode !== "new" || !CERT_ID_PATTERN.test(formData.id)) {
+        if (mode !== "new" || !isCertificateId(formData.id)) {
             setIsCheckingDuplicate(false)
             return
         }
@@ -73,9 +75,9 @@ export function CertificateForm({
         onFormChange({ ...formData, [field]: value })
     }
 
-    const validationError = validateCertificate({ ...formData, issuedAt: formData.issueDate })
+    const validationError = validateCertificate({ ...formData, issuedAt: formData.issueDate }, program)
     // Don't nag about an untouched form; do say why Save is disabled once they've started.
-    const hasStarted = Boolean(formData.candidateName || formData.designation || formData.domain || formData.tenureStart || formData.tenureEnd)
+    const hasStarted = Boolean(formData.candidateName || formData.domain || (program === "community" && (formData.designation || formData.tenureStart || formData.tenureEnd)))
 
     const isSaveDisabled =
         isSaved || isSaving || isGeneratingId || isCheckingDuplicate || duplicateWarning || Boolean(validationError)
@@ -113,7 +115,7 @@ export function CertificateForm({
                                 value={formData.id}
                                 readOnly={mode === "edit"}
                                 onChange={(e) => updateField("id", e.target.value.toUpperCase().trim())}
-                                placeholder={isGeneratingId ? "Generating..." : "AMBXJAN270001"}
+                                placeholder={isGeneratingId ? "Generating..." : program === "acf" ? "ACFC10726001" : "AMBXJAN270001"}
                                 className={`${inputClass} font-mono text-sm ${duplicateWarning ? "!border-red-500" : ""} ${
                                     mode === "edit" ? "opacity-70 cursor-not-allowed" : ""
                                 }`}
@@ -148,7 +150,7 @@ export function CertificateForm({
                 {/* Candidate Name */}
                 <div>
                     <label htmlFor="cert-name" className="block text-sm font-medium text-slate-gray mb-2">
-                        Candidate Name
+                        {program === "acf" ? "Fellow Name" : "Candidate Name"}
                     </label>
                     <input
                         id="cert-name"
@@ -161,6 +163,7 @@ export function CertificateForm({
                     />
                 </div>
 
+                {program === "community" && (<>
                 {/* Designation */}
                 <div>
                     <label htmlFor="cert-designation" className="block text-sm font-medium text-slate-gray mb-2">
@@ -196,7 +199,27 @@ export function CertificateForm({
                     </p>
                 </div>
 
+                </>)}
+
+                {program === "acf" && (
+                    <div>
+                        <label htmlFor="cert-domain" className="block text-sm font-medium text-slate-gray mb-2">
+                            Domain Specialisation
+                        </label>
+                        <input
+                            id="cert-domain"
+                            type="text"
+                            value={formData.domain}
+                            maxLength={LIMITS.acfDomain}
+                            onChange={(e) => updateField("domain", e.target.value)}
+                            placeholder="Tech & Product Storytelling"
+                            className={inputClass}
+                        />
+                    </div>
+                )}
+
                 {/* Tenure Dates */}
+                {program === "community" && (
                 <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
                     <div className="min-w-0">
                         <label htmlFor="cert-start" className="block text-sm font-medium text-slate-gray mb-2">
@@ -226,6 +249,8 @@ export function CertificateForm({
                     </div>
                 </div>
 
+                )}
+
                 {/* Issue Date */}
                 <div>
                     <label htmlFor="cert-issued" className="block text-sm font-medium text-slate-gray mb-2">
@@ -238,7 +263,7 @@ export function CertificateForm({
                         onChange={(e) => updateField("issueDate", e.target.value)}
                         className={inputClass}
                     />
-                    <p className="mt-1 text-xs text-slate-gray">Defaults to today (India time), editable</p>
+                    <p className="mt-1 text-xs text-slate-gray">Defaults to today (India time), editable{program === "acf" && ". The ID follows its month and year."}</p>
                 </div>
 
                 {saveError && (

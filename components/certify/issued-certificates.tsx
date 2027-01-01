@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import type { Program } from "@/lib/certificate-rules"
 import { ExternalLink, Pencil, RefreshCw, Search } from "lucide-react"
 
 export interface IssuedCertificate {
@@ -15,9 +16,11 @@ export interface IssuedCertificate {
 }
 
 export function IssuedCertificates({
+    program,
     refreshKey,
     onEdit,
 }: {
+    program: Program
     refreshKey: number
     onEdit: (certificate: IssuedCertificate) => void
 }) {
@@ -33,7 +36,7 @@ export function IssuedCertificates({
         let cancelled = false
         setLoading(true)
         setError(null)
-        fetch("/api/certificates", { cache: "no-store" })
+        fetch(`/api/certificates?program=${program}`, { cache: "no-store" })
             .then(async (res) => {
                 if (!res.ok) throw new Error()
                 const data = await res.json()
@@ -48,7 +51,7 @@ export function IssuedCertificates({
         return () => {
             cancelled = true
         }
-    }, [refreshKey, reloadKey])
+    }, [program, refreshKey, reloadKey])
 
     const setRevoked = async (c: IssuedCertificate, revoked: boolean) => {
         const verb = revoked ? "Revoke" : "Restore"

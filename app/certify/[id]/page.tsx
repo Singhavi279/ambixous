@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { CertificatePreview } from "@/components/certify/certificate-preview"
+import { AcfCertificate } from "@/components/certify/acf-certificate"
+import { programOf } from "@/lib/certificate-rules"
 import { CheckCircle, XCircle, ArrowLeft, AlertTriangle, Ban } from "lucide-react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
@@ -188,6 +190,16 @@ export default function VerifyCertificatePage() {
             <main className="container-width section-padding py-8">
                 <div className="max-w-3xl mx-auto">
                     <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-4 sm:p-6">
+                        {programOf(certificate.id) === "acf" ? (
+                            <AcfCertificate
+                                id={certificate.id}
+                                candidateName={certificate.candidateName}
+                                domain={certificate.domain}
+                                tenureStart={certificate.tenureStart}
+                                tenureEnd={certificate.tenureEnd}
+                                issueDate={certificate.issuedAt}
+                            />
+                        ) : (
                         <CertificatePreview
                             id={certificate.id}
                             candidateName={certificate.candidateName}
@@ -198,18 +210,25 @@ export default function VerifyCertificatePage() {
                             issueDate={certificate.issuedAt}
                             showDownload={true}
                         />
+                        )}
                     </div>
 
                     {/* Certificate Details */}
-                    <div className="mt-8 grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-3 gap-4">
+                    <div className={`mt-8 grid grid-cols-1 min-[400px]:grid-cols-2 ${programOf(certificate.id) === "acf" ? "md:grid-cols-4" : "md:grid-cols-3"} gap-4`}>
                         <div className="bg-white/5 border border-white/10 rounded-xl p-4">
-                            <p className="text-xs text-slate-gray mb-1">Candidate</p>
+                            <p className="text-xs text-slate-gray mb-1">{programOf(certificate.id) === "acf" ? "Fellow" : "Candidate"}</p>
                             <p className="text-warm-white font-semibold">{certificate.candidateName}</p>
                         </div>
                         <div className="bg-white/5 border border-white/10 rounded-xl p-4">
-                            <p className="text-xs text-slate-gray mb-1">Designation</p>
-                            <p className="text-warm-white font-semibold">{certificate.designation}</p>
+                            <p className="text-xs text-slate-gray mb-1">{programOf(certificate.id) === "acf" ? "Issued by" : "Designation"}</p>
+                            <p className="text-warm-white font-semibold">{programOf(certificate.id) === "acf" ? "Ambixous Innovations LLP" : certificate.designation}</p>
                         </div>
+                        {programOf(certificate.id) === "acf" && (
+                            <div className="bg-white/5 border border-white/10 rounded-xl p-4">
+                                <p className="text-xs text-slate-gray mb-1">Domain specialisation</p>
+                                <p className="text-warm-white font-semibold">{certificate.domain}</p>
+                            </div>
+                        )}
                         <div className="bg-white/5 border border-white/10 rounded-xl p-4">
                             <p className="text-xs text-slate-gray mb-1">Issued</p>
                             <p className="text-warm-white font-semibold">

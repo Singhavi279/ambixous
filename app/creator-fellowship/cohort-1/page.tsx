@@ -44,9 +44,9 @@ import { faqData } from "./faq-data"
 export const metadata = pageMetadata({
   title: "Creator Fellowship Cohort 01",
   description:
-    "India's first Creator Fellowship: 13 weeks, 12 fellows, 12 mentors, 6 jury-evaluated projects and 3 real brand briefs. Cohort 01 ran Mar 29 – Jul 19, 2026.",
+    "India's first Creator Fellowship: 16 weeks, 12 fellows, 12 mentors, 6 jury-evaluated projects and 3 real brand briefs. Cohort 01 ran Mar 29 – Jul 19, 2026.",
   socialDescription:
-    "Building India's next generation of creator-entrepreneurs. 13 weeks · 12 fellows · 6 projects · 3 real brand briefs.",
+    "Building India's next generation of creator-entrepreneurs. 16 weeks · 12 fellows · 6 projects · 3 real brand briefs.",
   path: "/creator-fellowship/cohort-1",
 })
 
@@ -323,7 +323,7 @@ const structuredData = [
     "@id": `${pageUrl}#course`,
     name: "Ambixous Creator Fellowship",
     description:
-      "A 13-week, cohort-based fellowship that turns content creators into creator-entrepreneurs through mentorship sessions, live projects on real brand briefs, and independent jury evaluations.",
+      "A 16-week, cohort-based fellowship that turns content creators into creator-entrepreneurs through mentorship sessions, live projects on real brand briefs, and independent jury evaluations.",
     url: pageUrl,
     provider: { "@id": ORG_ID },
     inLanguage: "en-IN",
@@ -441,7 +441,7 @@ export default function CreatorFellowshipCohort1() {
 
             <ScrollReveal variant="up" delay={300}>
               <p className="mx-auto mt-8 max-w-xl text-base leading-relaxed text-white/55 sm:text-lg">
-                A 13-week cohort engineered to forge India&apos;s next generation of
+                A 16-week cohort engineered to forge India&apos;s next generation of
                 creator-entrepreneurs. Real briefs, industry juries, and a studio-grade
                 environment built for ambition.
               </p>
@@ -480,7 +480,7 @@ export default function CreatorFellowshipCohort1() {
               <div className="mx-auto mt-16 grid max-w-4xl grid-cols-2 gap-px overflow-hidden rounded-3xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-md sm:grid-cols-4">
                 {[
                   { value: "12", label: "Fellows", icon: Users },
-                  { value: "13", label: "Weeks", icon: Calendar },
+                  { value: "16", label: "Weeks", icon: Calendar },
                   { value: "6", label: "Projects", icon: Briefcase },
                   { value: "3", label: "Brand Briefs", icon: Trophy },
                 ].map((stat) => (
@@ -897,7 +897,7 @@ export default function CreatorFellowshipCohort1() {
                 </ScrollReveal>
                 <ScrollReveal variant="up" delay={240}>
                   <p className="max-w-md text-base leading-relaxed text-white/55 sm:text-lg">
-                    13 weeks. Six live projects. Mentorship from senior industry leaders.
+                    16 weeks. Six live projects. Mentorship from senior industry leaders.
                     Independent jury rounds that mirror the rigour of a top-tier business
                     school — applied entirely to the creator economy.
                   </p>
@@ -1101,7 +1101,7 @@ export default function CreatorFellowshipCohort1() {
 
               <ScrollReveal variant="up" delay={120}>
                 <h2 className="font-editorial mt-4 text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
-                  13 weeks,
+                  16 weeks,
                   <br />
                   <span className="text-gradient">scored in 15 moments.</span>
                 </h2>
@@ -1164,7 +1164,7 @@ export default function CreatorFellowshipCohort1() {
                       { text: "3 completed real brand briefs evaluated by stakeholders", icon: Target },
                       { text: "Credential: 'Ambixous Creator Fellow, Cohort 01'", icon: GraduationCap },
                       { text: "Cross-domain peer network across 6 content niches", icon: Network },
-                      { text: "Direct mentor relationships built over 13 weeks of engagement", icon: Users },
+                      { text: "Direct mentor relationships built over 16 weeks of engagement", icon: Users },
                       { text: "Public recognition at the Creators Retreat", icon: Trophy },
                     ].map((item, i) => (
                       <div
