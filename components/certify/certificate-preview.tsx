@@ -2,7 +2,7 @@
 
 import { Download } from "lucide-react"
 import { generateCertificatePDF } from "@/lib/pdf-generator"
-import { useState, useEffect } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 interface CertificatePreviewProps {
     id: string
@@ -13,6 +13,20 @@ interface CertificatePreviewProps {
     tenureEnd?: string
     issueDate?: string
     showDownload?: boolean
+    /** When set, the download button is disabled and this explains why. */
+    downloadBlockedReason?: string | null
+}
+
+const CERT_WIDTH = 595
+const CERT_HEIGHT = 842 // A4 portrait at 72dpi
+
+// Long names step down in size so they stay on the page.
+function nameFontSize(name: string): string {
+    const n = name.length
+    if (n <= 22) return "44px"
+    if (n <= 30) return "36px"
+    if (n <= 42) return "28px"
+    return "22px"
 }
 
 function formatDisplayDate(dateStr: string | undefined): string {
@@ -29,20 +43,14 @@ function formatDisplayDate(dateStr: string | undefined): string {
 
 // Inline styles for consistent PDF rendering
 const styles = {
-    // Responsive wrapper that scales the certificate
-    wrapper: {
-        width: "100%",
-        overflow: "hidden",
-    },
     container: {
-        width: "595px",
-        height: "842px", // A4 aspect ratio
+        width: `${CERT_WIDTH}px`,
+        height: `${CERT_HEIGHT}px`,
         backgroundColor: "#0F172A",
         position: "relative" as const,
         overflow: "hidden",
-        margin: "0 auto",
         boxShadow: "0 10px 40px rgba(0,0,0,0.3)",
-        transformOrigin: "top center",
+        transformOrigin: "top left",
     },
     whiteArea: {
         position: "absolute" as const,
@@ -119,6 +127,8 @@ const styles = {
         marginBottom: "20px",
         fontFamily: "'Playfair Display', serif",
         lineHeight: 1.1,
+        maxWidth: "100%",
+        overflowWrap: "anywhere" as const,
     },
     bodyText: {
         fontSize: "12px",
@@ -126,6 +136,7 @@ const styles = {
         lineHeight: 1.7,
         maxWidth: "380px",
         marginBottom: "20px",
+        overflowWrap: "anywhere" as const,
         fontFamily: "'Montserrat', sans-serif",
     },
     bold: {
@@ -141,14 +152,19 @@ const styles = {
         fontFamily: "'Montserrat', sans-serif",
     },
     tenureBox: {
-        display: "inline-block",
-        padding: "8px 24px",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        boxSizing: "border-box" as const,
+        height: "34px",
+        padding: "0 24px",
         border: "2px solid #D4AF37",
         borderRadius: "50px",
         marginBottom: "24px",
     },
     tenureText: {
         fontSize: "12px",
+        lineHeight: 1,
         fontWeight: 700,
         color: "#0F172A",
         letterSpacing: "0.05em",
@@ -246,23 +262,23 @@ export function CertificatePreview({
     tenureEnd,
     issueDate,
     showDownload = true,
+    downloadBlockedReason = null,
 }: CertificatePreviewProps) {
     const [isGenerating, setIsGenerating] = useState(false)
     const [downloadError, setDownloadError] = useState<string | null>(null)
     const [scale, setScale] = useState(1)
+    const outerRef = useRef<HTMLDivElement>(null)
     const verificationUrl = `https://ambixous.in/certify/${id || "XXXX"}`
 
-    // Calculate scale based on container width
-    useEffect(() => {
-        const calculateScale = () => {
-            const containerWidth = Math.min(window.innerWidth - 48, 595) // 48px for padding
-            const newScale = Math.min(containerWidth / 595, 1)
-            setScale(newScale)
-        }
-
-        calculateScale()
-        window.addEventListener("resize", calculateScale)
-        return () => window.removeEventListener("resize", calculateScale)
+    // Fit the certificate to the width of the box it sits in (never enlarge it).
+    useLayoutEffect(() => {
+        const outer = outerRef.current
+        if (!outer) return
+        const fit = () => setScale(Math.min(outer.clientWidth / CERT_WIDTH, 1))
+        fit()
+        const observer = new ResizeObserver(fit)
+        observer.observe(outer)
+        return () => observer.disconnect()
     }, [])
 
     const handleDownload = async () => {
@@ -278,11 +294,18 @@ export function CertificatePreview({
 
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-            {/* Responsive wrapper */}
-            <div style={{
-                ...styles.wrapper,
-                height: `${842 * scale}px`,
-            }}>
+            {/* Measures the available width */}
+            <div ref={outerRef} style={{ width: "100%" }}>
+            {/* Occupies the certificate's scaled size, so the page lays out around it */}
+            <div
+                data-certificate-frame
+                style={{
+                    width: `${CERT_WIDTH * scale}px`,
+                    height: `${CERT_HEIGHT * scale}px`,
+                    margin: "0 auto",
+                    overflow: "hidden",
+                }}
+            >
                 {/* Certificate Preview - A4 Portrait */}
                 <div
                     id="certificate-preview"
@@ -322,7 +345,7 @@ export function CertificatePreview({
                             <div style={styles.presentedTo}>This is proudly presented to</div>
 
                             {/* Name */}
-                            <div style={styles.name}>
+                            <div style={{ ...styles.name, fontSize: nameFontSize(candidateName || "Candidate Name") }}>
                                 {candidateName || "Candidate Name"}
                             </div>
 
@@ -396,13 +419,14 @@ export function CertificatePreview({
                     </div>
                 </div>
             </div>
+            </div>
 
             {/* Download Button */}
             {showDownload && (
                 <div className="mt-4 flex flex-col items-center gap-2">
                     <button
                         onClick={handleDownload}
-                        disabled={isGenerating}
+                        disabled={isGenerating || Boolean(downloadBlockedReason)}
                         className="w-full flex items-center justify-center gap-2
                        px-6 py-3 rounded-xl font-medium
                        bg-signal-blue/20 text-signal-blue border border-signal-blue/30
@@ -413,6 +437,9 @@ export function CertificatePreview({
                         <Download size={18} />
                         {isGenerating ? "Generating PDF..." : "Download as PDF"}
                     </button>
+                    {downloadBlockedReason && (
+                        <p className="text-sm text-slate-gray">{downloadBlockedReason}</p>
+                    )}
                     {downloadError && (
                         <p className="text-sm text-red-400">{downloadError}</p>
                     )}

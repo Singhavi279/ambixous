@@ -42,7 +42,7 @@ export function Header() {
           <Logo size="sm" href="/" priority />
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-8">
+          <div className="hidden lg:flex items-center space-x-8">
             {navigation.map((item) => (
               <div key={item.name} className="relative">
                 <Link
@@ -67,7 +67,7 @@ export function Header() {
           </div>
 
           {/* Single Primary CTA */}
-          <div className="hidden md:block">
+          <div className="hidden lg:block">
             <Button
               asChild
               className="bg-ambixous-neon text-electric-ink hover:bg-ambixous-neon/90 font-bold px-6 py-2 shadow-lg hover:shadow-ambixous-neon/25 transition-all duration-200"
@@ -80,7 +80,7 @@ export function Header() {
 
           {/* Mobile Menu Button */}
           <button
-            className="md:hidden text-warm-white hover:text-ambixous-neon transition-colors duration-200"
+            className="lg:hidden text-warm-white hover:text-ambixous-neon transition-colors duration-200"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             aria-label="Toggle menu"
           >
@@ -90,7 +90,7 @@ export function Header() {
 
         {/* Mobile Navigation */}
         {isMenuOpen && (
-          <div className="md:hidden mt-4 pb-4 animate-fade-in">
+          <div className="lg:hidden mt-4 pb-4 animate-fade-in">
             <div className="flex flex-col space-y-4">
               {navigation.map((item) => (
                 <div key={item.name} className="relative">

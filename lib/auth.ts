@@ -42,6 +42,13 @@ export async function getAuthSession() {
     return await getServerSession(authOptions)
 }
 
+/** True when the request comes from a signed-in admin (always true in local dev). */
+export async function requestIsAdmin(): Promise<boolean> {
+    if (process.env.NODE_ENV === "development") return true
+    const session = await getServerSession(authOptions)
+    return isAdmin(session?.user?.email)
+}
+
 export function isAdmin(email: string | null | undefined): boolean {
     return ADMIN_EMAILS.includes(email || "")
 }

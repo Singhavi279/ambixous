@@ -10,6 +10,7 @@ export interface Certificate {
     issued_at: string
     created_by: string
     created_at?: string
+    revoked_at?: string | null
 }
 
 function rowToCertificate(row: Record<string, unknown>): Certificate {
@@ -23,6 +24,21 @@ function rowToCertificate(row: Record<string, unknown>): Certificate {
         issued_at: String(row.issued_at),
         created_by: String(row.created_by),
         created_at: String(row.created_at),
+        revoked_at: row.revoked_at == null ? null : String(row.revoked_at),
+    }
+}
+
+/** The fields the admin and public pages use (camelCase, no creator email). */
+export function toPublicCertificate(c: Certificate) {
+    return {
+        id: c.id,
+        candidateName: c.candidate_name,
+        designation: c.designation,
+        domain: c.domain,
+        tenureStart: c.tenure_start,
+        tenureEnd: c.tenure_end,
+        issuedAt: c.issued_at,
+        revokedAt: c.revoked_at ?? null,
     }
 }
 
@@ -62,12 +78,35 @@ export async function saveCertificate(certificate: Certificate): Promise<{ succe
     return { success: true }
 }
 
+/** Corrects a certificate's details; the ID never changes. Returns false if it doesn't exist. */
+export async function updateCertificate(
+    id: string,
+    fields: Pick<Certificate, "candidate_name" | "designation" | "domain" | "tenure_start" | "tenure_end" | "issued_at">
+): Promise<boolean> {
+    const db = await getDb()
+    const result = await db.execute({
+        sql: `UPDATE certificates SET candidate_name = ?, designation = ?, domain = ?,
+              tenure_start = ?, tenure_end = ?, issued_at = ? WHERE id = ?`,
+        args: [fields.candidate_name, fields.designation, fields.domain, fields.tenure_start, fields.tenure_end, fields.issued_at, id],
+    })
+    return result.rowsAffected > 0
+}
+
+/** Revokes (or restores) a certificate. Returns false if it doesn't exist. */
+export async function setCertificateRevoked(id: string, revoked: boolean): Promise<boolean> {
+    const db = await getDb()
+    const result = await db.execute({
+        sql: "UPDATE certificates SET revoked_at = ? WHERE id = ?",
+        args: [revoked ? new Date().toISOString() : null, id],
+    })
+    return result.rowsAffected > 0
+}
+
+/** The next ID for this month (India time): AMBX + month + 2-digit year + 4-digit count. */
 export async function generateCertificateId(): Promise<string> {
-    const now = new Date()
     const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
-    const month = months[now.getMonth()]
-    const year = String(now.getFullYear()).slice(-2)
-    const prefix = `AMBX${month}${year}`
+    const [year, month] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()).split("-")
+    const prefix = `AMBX${months[Number(month) - 1]}${year.slice(-2)}`
 
     const db = await getDb()
     const result = await db.execute({

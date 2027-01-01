@@ -1,74 +1,76 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
-import { authOptions, isAdmin } from "@/lib/auth"
-import { getAllCertificates, saveCertificate, Certificate } from "@/lib/certificates"
+import { authOptions, requestIsAdmin } from "@/lib/auth"
+import { getAllCertificates, saveCertificate, toPublicCertificate, Certificate } from "@/lib/certificates"
+import { todayInIndia, validateCertificate } from "@/lib/certificate-rules"
 
 export const dynamic = "force-dynamic"
 
 // GET /api/certificates - List all certificates (admin only)
 export async function GET() {
-    const session = await getServerSession(authOptions)
-    if (process.env.NODE_ENV !== "development" && (!session || !isAdmin(session.user?.email))) {
+    if (!(await requestIsAdmin())) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
-
-    const certificates = await getAllCertificates()
-
-    const transformed = certificates.map(cert => ({
-        id: cert.id,
-        candidateName: cert.candidate_name,
-        designation: cert.designation,
-        domain: cert.domain,
-        tenureStart: cert.tenure_start,
-        tenureEnd: cert.tenure_end,
-        issuedAt: cert.issued_at,
-        createdBy: cert.created_by,
-    }))
-
-    return NextResponse.json({ certificates: transformed })
+    try {
+        const certificates = await getAllCertificates()
+        return NextResponse.json({ certificates: certificates.map(toPublicCertificate) })
+    } catch (error) {
+        console.error("Error listing certificates:", error)
+        return NextResponse.json({ error: "Could not load certificates" }, { status: 500 })
+    }
 }
 
 // POST /api/certificates - Create new certificate (admin only)
 export async function POST(request: NextRequest) {
-    const session = await getServerSession(authOptions)
-    if (process.env.NODE_ENV !== "development" && (!session || !isAdmin(session.user?.email))) {
+    if (!(await requestIsAdmin())) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
+    let body: Record<string, unknown>
     try {
-        const body = await request.json()
-        const { id, candidateName, designation, domain, tenureStart, tenureEnd, issuedAt, createdBy } = body
+        body = await request.json()
+    } catch {
+        return NextResponse.json({ error: "Invalid request" }, { status: 400 })
+    }
 
-        if (!id || !candidateName || !designation || !domain) {
-            return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
-        }
+    const str = (v: unknown) => (typeof v === "string" ? v.trim() : "")
+    const input = {
+        id: str(body.id).toUpperCase(),
+        candidateName: str(body.candidateName),
+        designation: str(body.designation),
+        domain: str(body.domain),
+        tenureStart: str(body.tenureStart),
+        tenureEnd: str(body.tenureEnd),
+        issuedAt: str(body.issuedAt) || todayInIndia(),
+    }
+    const invalid = validateCertificate(input)
+    if (invalid) {
+        return NextResponse.json({ error: invalid }, { status: 400 })
+    }
 
+    try {
+        const session = await getServerSession(authOptions)
         const certificate: Certificate = {
-            id,
-            candidate_name: candidateName,
-            designation,
-            domain,
-            tenure_start: tenureStart || "",
-            tenure_end: tenureEnd || "",
-            issued_at: issuedAt || new Date().toISOString().split("T")[0],
-            created_by: createdBy || session?.user?.email || "admin",
+            id: input.id,
+            candidate_name: input.candidateName,
+            designation: input.designation,
+            domain: input.domain,
+            tenure_start: input.tenureStart,
+            tenure_end: input.tenureEnd,
+            issued_at: input.issuedAt,
+            created_by: session?.user?.email || "admin",
             created_at: new Date().toISOString(),
         }
 
         const result = await saveCertificate(certificate)
-
         if (!result.success) {
             const status = result.error === "Certificate ID already exists" ? 409 : 400
             return NextResponse.json({ error: result.error }, { status })
         }
 
-        return NextResponse.json({ success: true, certificate })
-    } catch (error: any) {
+        return NextResponse.json({ success: true, certificate: toPublicCertificate(certificate) })
+    } catch (error) {
         console.error("Error creating certificate:", error)
-        return NextResponse.json({
-            error: "Failed to process request",
-            message: error.message,
-            code: error.code,
-        }, { status: 500 })
+        return NextResponse.json({ error: "Could not save the certificate. Please try again." }, { status: 500 })
     }
 }

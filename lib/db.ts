@@ -41,6 +41,15 @@ const SCHEMA = [
   )`,
 ]
 
+// Adds a column to a table created before the column existed; a no-op once it's there.
+async function addColumn(c: Client, table: string, columnDef: string): Promise<void> {
+  try {
+    await c.execute(`ALTER TABLE ${table} ADD COLUMN ${columnDef}`)
+  } catch (e) {
+    if (!/duplicate column/i.test(String((e as Error)?.message))) throw e
+  }
+}
+
 export function isDbConfigured(): boolean {
   return Boolean(process.env.TURSO_DATABASE_URL)
 }
@@ -52,7 +61,9 @@ export async function getDb(): Promise<Client> {
   }
   if (!ready) {
     const c = client
-    ready = c.batch(SCHEMA, "write").then(() => undefined)
+    ready = c
+      .batch(SCHEMA, "write")
+      .then(() => addColumn(c, "certificates", "revoked_at TEXT"))
     ready.catch(() => {
       ready = null
     })

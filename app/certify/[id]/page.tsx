@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { CertificatePreview } from "@/components/certify/certificate-preview"
-import { CheckCircle, XCircle, ArrowLeft } from "lucide-react"
+import { CheckCircle, XCircle, ArrowLeft, AlertTriangle, Ban } from "lucide-react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 
@@ -14,7 +14,19 @@ interface Certificate {
     tenureStart: string
     tenureEnd: string
     issuedAt: string
-    createdBy: string
+    revokedAt: string | null
+}
+
+// "2026-01-17" -> "17 Jan 2026", without time-zone shifts.
+function formatDate(dateStr: string): string {
+    const [y, m, d] = dateStr.split("-").map(Number)
+    if (!y || !m || !d) return dateStr
+    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+    })
 }
 
 export default function VerifyCertificatePage() {
@@ -23,33 +35,92 @@ export default function VerifyCertificatePage() {
 
     const [certificate, setCertificate] = useState<Certificate | null>(null)
     const [loading, setLoading] = useState(true)
-    const [error, setError] = useState(false)
+    // "missing": no such certificate. "unavailable": couldn't check (server or network trouble).
+    const [error, setError] = useState<null | "missing" | "unavailable">(null)
+    const [attempt, setAttempt] = useState(0)
 
     useEffect(() => {
+        let cancelled = false
         async function fetchCertificate() {
+            setLoading(true)
+            setError(null)
             try {
-                const res = await fetch(`/api/certificates/${id}`)
+                const res = await fetch(`/api/certificates/${encodeURIComponent(id)}`, { cache: "no-store" })
+                if (cancelled) return
                 if (res.ok) {
                     const data = await res.json()
-                    setCertificate(data.certificate)
+                    if (!cancelled) setCertificate(data.certificate)
                 } else {
-                    setError(true)
+                    setError(res.status === 404 ? "missing" : "unavailable")
                 }
             } catch {
-                setError(true)
+                if (!cancelled) setError("unavailable")
             }
-            setLoading(false)
+            if (!cancelled) setLoading(false)
         }
 
-        if (id) {
-            fetchCertificate()
+        if (id) fetchCertificate()
+        return () => {
+            cancelled = true
         }
-    }, [id])
+    }, [id, attempt])
 
     if (loading) {
         return (
             <div className="min-h-screen bg-electric-ink flex items-center justify-center">
                 <div className="text-warm-white">Verifying certificate...</div>
+            </div>
+        )
+    }
+
+    if (error === "unavailable") {
+        return (
+            <div className="min-h-screen bg-electric-ink flex items-center justify-center">
+                <div className="max-w-md w-full mx-4 text-center">
+                    <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-8">
+                        <AlertTriangle className="mx-auto text-amber-400 mb-4" size={64} />
+                        <h1 className="text-2xl font-bold text-warm-white mb-2">Couldn&apos;t check this certificate</h1>
+                        <p className="text-slate-gray mb-6">
+                            Something went wrong on our side, so we couldn&apos;t confirm{" "}
+                            <code className="text-amber-400 break-all">{id}</code> right now. This doesn&apos;t mean
+                            it&apos;s invalid. Please try again in a moment.
+                        </p>
+                        <button
+                            onClick={() => setAttempt((a) => a + 1)}
+                            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl
+                       bg-ambixous-neon text-electric-ink font-bold
+                       hover:bg-ambixous-neon/90 transition-all duration-200"
+                        >
+                            Try again
+                        </button>
+                    </div>
+                </div>
+            </div>
+        )
+    }
+
+    if (certificate?.revokedAt) {
+        return (
+            <div className="min-h-screen bg-electric-ink flex items-center justify-center">
+                <div className="max-w-md w-full mx-4 text-center">
+                    <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-8">
+                        <Ban className="mx-auto text-red-500 mb-4" size={64} />
+                        <h1 className="text-2xl font-bold text-warm-white mb-2">Certificate Revoked</h1>
+                        <p className="text-slate-gray mb-6">
+                            Certificate <code className="text-red-400 break-all">{certificate.id}</code> was issued by
+                            Ambixous but has since been revoked and is no longer valid.
+                        </p>
+                        <Link
+                            href="/"
+                            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl
+                       bg-ambixous-neon text-electric-ink font-bold
+                       hover:bg-ambixous-neon/90 transition-all duration-200"
+                        >
+                            <ArrowLeft size={18} />
+                            Back to Home
+                        </Link>
+                    </div>
+                </div>
             </div>
         )
     }
@@ -64,7 +135,7 @@ export default function VerifyCertificatePage() {
                             Certificate Not Found
                         </h1>
                         <p className="text-slate-gray mb-6">
-                            The certificate with ID <code className="text-red-400">{id}</code> does not exist
+                            The certificate with ID <code className="text-red-400 break-all">{id}</code> does not exist
                             or may have been removed.
                         </p>
                         <Link
@@ -98,15 +169,16 @@ export default function VerifyCertificatePage() {
 
             {/* Header */}
             <header className="border-b border-white/10">
-                <div className="container-width section-padding py-4 flex items-center justify-between">
+                <div className="container-width section-padding py-4 flex items-center justify-between gap-4">
                     <Link
                         href="/"
-                        className="flex items-center gap-2 text-slate-gray hover:text-warm-white transition-colors"
+                        className="flex items-center gap-2 text-slate-gray hover:text-warm-white transition-colors shrink-0"
                     >
                         <ArrowLeft size={18} />
-                        Back to Home
+                        <span className="hidden min-[380px]:inline">Back to Home</span>
+                        <span className="min-[380px]:hidden">Home</span>
                     </Link>
-                    <span className="text-sm text-slate-gray font-mono">
+                    <span className="text-xs sm:text-sm text-slate-gray font-mono truncate">
                         ID: {certificate.id}
                     </span>
                 </div>
@@ -115,7 +187,7 @@ export default function VerifyCertificatePage() {
             {/* Certificate */}
             <main className="container-width section-padding py-8">
                 <div className="max-w-3xl mx-auto">
-                    <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-6">
+                    <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-4 sm:p-6">
                         <CertificatePreview
                             id={certificate.id}
                             candidateName={certificate.candidateName}
@@ -129,7 +201,7 @@ export default function VerifyCertificatePage() {
                     </div>
 
                     {/* Certificate Details */}
-                    <div className="mt-8 grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div className="mt-8 grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-3 gap-4">
                         <div className="bg-white/5 border border-white/10 rounded-xl p-4">
                             <p className="text-xs text-slate-gray mb-1">Candidate</p>
                             <p className="text-warm-white font-semibold">{certificate.candidateName}</p>
@@ -141,11 +213,7 @@ export default function VerifyCertificatePage() {
                         <div className="bg-white/5 border border-white/10 rounded-xl p-4">
                             <p className="text-xs text-slate-gray mb-1">Issued</p>
                             <p className="text-warm-white font-semibold">
-                                {new Date(certificate.issuedAt).toLocaleDateString("en-IN", {
-                                    day: "2-digit",
-                                    month: "short",
-                                    year: "numeric",
-                                })}
+                                {formatDate(certificate.issuedAt)}
                             </p>
                         </div>
                     </div>
