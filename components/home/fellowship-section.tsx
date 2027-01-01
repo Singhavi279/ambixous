@@ -75,7 +75,7 @@ export function FellowshipSection() {
               </h2>
 
               <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-gray sm:text-lg">
-                A 13-week cohort turning India&apos;s creators into{" "}
+                A 16-week cohort turning India&apos;s creators into{" "}
                 <span className="font-semibold text-warm-white">creator-entrepreneurs</span>.
                 Senior industry mentors, real brand briefs, and independent jury rounds.
               </p>
@@ -84,7 +84,7 @@ export function FellowshipSection() {
               <div className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.02] sm:grid-cols-4">
                 {[
                   { value: "12", label: "Fellows", icon: Users },
-                  { value: "13", label: "Weeks", icon: Calendar },
+                  { value: "16", label: "Weeks", icon: Calendar },
                   { value: "6", label: "Projects", icon: Briefcase },
                   { value: "3", label: "Briefs", icon: Trophy },
                 ].map((s) => (

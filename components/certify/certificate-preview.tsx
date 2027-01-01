@@ -1,8 +1,6 @@
 "use client"
 
-import { Download } from "lucide-react"
-import { generateCertificatePDF } from "@/lib/pdf-generator"
-import { useLayoutEffect, useRef, useState } from "react"
+import { CertificateFrame } from "@/components/certify/certificate-frame"
 
 interface CertificatePreviewProps {
     id: string
@@ -264,55 +262,20 @@ export function CertificatePreview({
     showDownload = true,
     downloadBlockedReason = null,
 }: CertificatePreviewProps) {
-    const [isGenerating, setIsGenerating] = useState(false)
-    const [downloadError, setDownloadError] = useState<string | null>(null)
-    const [scale, setScale] = useState(1)
-    const outerRef = useRef<HTMLDivElement>(null)
     const verificationUrl = `https://ambixous.in/certify/${id || "XXXX"}`
 
-    // Fit the certificate to the width of the box it sits in (never enlarge it).
-    useLayoutEffect(() => {
-        const outer = outerRef.current
-        if (!outer) return
-        const fit = () => setScale(Math.min(outer.clientWidth / CERT_WIDTH, 1))
-        fit()
-        const observer = new ResizeObserver(fit)
-        observer.observe(outer)
-        return () => observer.disconnect()
-    }, [])
-
-    const handleDownload = async () => {
-        setIsGenerating(true)
-        setDownloadError(null)
-        const ok = await generateCertificatePDF({
-            elementId: "certificate-preview",
-            filename: `certificate-${id || "preview"}`,
-        })
-        if (!ok) setDownloadError("PDF generation failed — please try again")
-        setIsGenerating(false)
-    }
-
     return (
-        <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-            {/* Measures the available width */}
-            <div ref={outerRef} style={{ width: "100%" }}>
-            {/* Occupies the certificate's scaled size, so the page lays out around it */}
-            <div
-                data-certificate-frame
-                style={{
-                    width: `${CERT_WIDTH * scale}px`,
-                    height: `${CERT_HEIGHT * scale}px`,
-                    margin: "0 auto",
-                    overflow: "hidden",
-                }}
-            >
-                {/* Certificate Preview - A4 Portrait */}
+        <CertificateFrame
+            width={CERT_WIDTH}
+            height={CERT_HEIGHT}
+            filename={`certificate-${id || "preview"}`}
+            showDownload={showDownload}
+            downloadBlockedReason={downloadBlockedReason}
+        >
+            {(scale) => (
                 <div
                     id="certificate-preview"
-                    style={{
-                        ...styles.container,
-                        transform: `scale(${scale})`,
-                    }}
+                    style={{ ...styles.container, transform: `scale(${scale})` }}
                 >
                     {/* White inner area */}
                     <div style={styles.whiteArea}>
@@ -418,34 +381,7 @@ export function CertificatePreview({
                         </div>
                     </div>
                 </div>
-            </div>
-            </div>
-
-            {/* Download Button */}
-            {showDownload && (
-                <div className="mt-4 flex flex-col items-center gap-2">
-                    <button
-                        onClick={handleDownload}
-                        disabled={isGenerating || Boolean(downloadBlockedReason)}
-                        className="w-full flex items-center justify-center gap-2
-                       px-6 py-3 rounded-xl font-medium
-                       bg-signal-blue/20 text-signal-blue border border-signal-blue/30
-                       hover:bg-signal-blue/30 hover:border-signal-blue/50
-                       transition-all duration-300
-                       disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        <Download size={18} />
-                        {isGenerating ? "Generating PDF..." : "Download as PDF"}
-                    </button>
-                    {downloadBlockedReason && (
-                        <p className="text-sm text-slate-gray">{downloadBlockedReason}</p>
-                    )}
-                    {downloadError && (
-                        <p className="text-sm text-red-400">{downloadError}</p>
-                    )}
-                </div>
             )}
-        </div>
+        </CertificateFrame>
     )
 }
-

@@ -2,18 +2,20 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions, requestIsAdmin } from "@/lib/auth"
 import { getAllCertificates, saveCertificate, toPublicCertificate, Certificate } from "@/lib/certificates"
-import { todayInIndia, validateCertificate } from "@/lib/certificate-rules"
+import { ACF_DESIGNATION, ACF_END, ACF_START, acfIdPrefix, programOf, todayInIndia, validateCertificate } from "@/lib/certificate-rules"
 
 export const dynamic = "force-dynamic"
 
 // GET /api/certificates - List all certificates (admin only)
-export async function GET() {
+export async function GET(request: NextRequest) {
     if (!(await requestIsAdmin())) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     try {
         const certificates = await getAllCertificates()
-        return NextResponse.json({ certificates: certificates.map(toPublicCertificate) })
+        const program = request.nextUrl.searchParams.get("program")
+        const wanted = program ? certificates.filter((c) => programOf(c.id) === program) : certificates
+        return NextResponse.json({ certificates: wanted.map(toPublicCertificate) })
     } catch (error) {
         console.error("Error listing certificates:", error)
         return NextResponse.json({ error: "Could not load certificates" }, { status: 500 })
@@ -43,7 +45,18 @@ export async function POST(request: NextRequest) {
         tenureEnd: str(body.tenureEnd),
         issuedAt: str(body.issuedAt) || todayInIndia(),
     }
-    const invalid = validateCertificate(input)
+    const program = programOf(input.id)
+    if (program === "acf") {
+        input.designation = ACF_DESIGNATION
+        input.tenureStart = ACF_START
+        input.tenureEnd = ACF_END
+    }
+    // The MMYY in a new ACF ID must agree with its issue date.
+    const invalid =
+        validateCertificate(input, program) ??
+        (program === "acf" && !input.id.startsWith(acfIdPrefix(input.issuedAt))
+            ? "The ID's month doesn't match the issue date. Generate a new ID."
+            : null)
     if (invalid) {
         return NextResponse.json({ error: invalid }, { status: 400 })
     }

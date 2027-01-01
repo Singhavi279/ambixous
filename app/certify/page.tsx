@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { CertificateForm } from "@/components/certify/certificate-form"
 import { IssuedCertificates, type IssuedCertificate } from "@/components/certify/issued-certificates"
 import { CertificatePreview } from "@/components/certify/certificate-preview"
-import { todayInIndia } from "@/lib/certificate-rules"
+import { AcfCertificate } from "@/components/certify/acf-certificate"
+import { ACF_DESIGNATION, ACF_END, ACF_START, acfIdPrefix, todayInIndia, type Program } from "@/lib/certificate-rules"
 import { LogOut, Shield } from "lucide-react"
 
 export interface CertificateFormData {
@@ -21,25 +22,41 @@ export interface CertificateFormData {
 
 export type FormMode = "new" | "edit"
 
-const emptyForm = (): CertificateFormData => ({
+// ACF certificates all share the cohort's dates.
+const emptyForm = (program: Program): CertificateFormData => ({
     id: "",
     candidateName: "",
-    designation: "",
+    designation: program === "acf" ? ACF_DESIGNATION : "",
     domain: "",
-    tenureStart: "",
-    tenureEnd: "",
+    tenureStart: program === "acf" ? ACF_START : "",
+    tenureEnd: program === "acf" ? ACF_END : "",
     issueDate: todayInIndia(),
 })
 
 const sameData = (a: CertificateFormData, b: CertificateFormData) =>
     (Object.keys(a) as (keyof CertificateFormData)[]).every((k) => a[k] === b[k])
 
+// `next dev` only: the API already skips the admin check there, so the page does too
+// (local setups usually have no Google sign-in keys). Always false in a production build.
+const LOCAL_DEV = process.env.NODE_ENV === "development"
+
+const TABS: { program: Program; label: string; issuer: string }[] = [
+    { program: "community", label: "Community Certificate", issuer: "Ambixous Community" },
+    { program: "acf", label: "ACF Certificate", issuer: "Ambixous Innovations LLP" },
+]
+
 export default function CertifyPage() {
+    const [program, setProgram] = useState<Program>("community")
+    // Remounting per tab keeps each programme's form, ID series and list separate.
+    return <Dashboard key={program} program={program} onProgramChange={setProgram} />
+}
+
+function Dashboard({ program, onProgramChange }: { program: Program; onProgramChange: (p: Program) => void }) {
     const { data: session, status } = useSession()
     const router = useRouter()
-    const isAdmin = Boolean((session?.user as { isAdmin?: boolean } | undefined)?.isAdmin)
+    const isAdmin = LOCAL_DEV || Boolean((session?.user as { isAdmin?: boolean } | undefined)?.isAdmin)
 
-    const [formData, setFormData] = useState<CertificateFormData>(emptyForm)
+    const [formData, setFormData] = useState<CertificateFormData>(() => emptyForm(program))
     const [mode, setMode] = useState<FormMode>("new")
     // What's stored in the database for the certificate on screen; null until it's saved.
     const [saved, setSaved] = useState<CertificateFormData | null>(null)
@@ -54,6 +71,7 @@ export default function CertifyPage() {
     const isSaved = saved !== null && sameData(saved, formData)
 
     useEffect(() => {
+        if (LOCAL_DEV) return
         if (status === "unauthenticated") {
             router.replace("/certify/sign-in")
         } else if (status === "authenticated" && !isAdmin) {
@@ -65,7 +83,7 @@ export default function CertifyPage() {
         setIsGeneratingId(true)
         setIdError(null)
         try {
-            const res = await fetch("/api/certificates/generate-id")
+            const res = await fetch(`/api/certificates/generate-id?program=${program}&issued=${formData.issueDate}`)
             if (!res.ok) throw new Error()
             const { id } = await res.json()
             setFormData((prev) => ({ ...prev, id }))
@@ -74,25 +92,32 @@ export default function CertifyPage() {
         } finally {
             setIsGeneratingId(false)
         }
-    }, [])
+    }, [program, formData.issueDate])
 
     // First ID once the admin is confirmed.
     const gotFirstId = useRef(false)
     useEffect(() => {
-        if (status === "authenticated" && isAdmin && !gotFirstId.current) {
+        if ((LOCAL_DEV || status === "authenticated") && isAdmin && !gotFirstId.current) {
             gotFirstId.current = true
             generateId()
         }
     }, [status, isAdmin, generateId])
 
     const startNew = () => {
-        setFormData(emptyForm())
+        setFormData(emptyForm(program))
         setMode("new")
         setSaved(null)
         setJustSaved(false)
         setSaveError(null)
         generateId()
     }
+
+    // A new ACF ID carries the issue month, so follow the issue date if it changes.
+    useEffect(() => {
+        if (program === "acf" && mode === "new" && formData.id && formData.issueDate) {
+            if (!formData.id.startsWith(acfIdPrefix(formData.issueDate))) generateId()
+        }
+    }, [program, mode, formData.id, formData.issueDate, generateId])
 
     const startEdit = (c: IssuedCertificate) => {
         const data: CertificateFormData = {
@@ -165,7 +190,7 @@ export default function CertifyPage() {
         }
     }
 
-    if (status === "loading" || !session || !isAdmin) {
+    if (!LOCAL_DEV && (status === "loading" || !session || !isAdmin)) {
         return (
             <div className="min-h-screen bg-electric-ink flex items-center justify-center">
                 <div className="text-warm-white">Loading...</div>
@@ -187,7 +212,7 @@ export default function CertifyPage() {
 
                     <div className="flex items-center gap-4">
                         <span className="text-sm text-slate-gray hidden sm:block truncate">
-                            {session.user?.email}
+                            {session?.user?.email ?? "Local development"}
                         </span>
                         <button
                             onClick={() => signOut({ callbackUrl: "/" })}
@@ -206,9 +231,26 @@ export default function CertifyPage() {
 
             {/* Main Content */}
             <main className="container-width section-padding py-8">
+                <div role="tablist" aria-label="Certificate type" className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-white/5 p-1 sm:inline-grid">
+                    {TABS.map((t) => (
+                        <button
+                            key={t.program}
+                            role="tab"
+                            aria-selected={program === t.program}
+                            onClick={() => onProgramChange(t.program)}
+                            className={`rounded-lg px-4 py-2 text-left transition-colors ${
+                                program === t.program ? "bg-ambixous-neon text-electric-ink" : "text-slate-gray hover:text-warm-white"
+                            }`}
+                        >
+                            <span className="block text-sm font-bold">{t.label}</span>
+                            <span className="block text-xs opacity-80">{t.issuer}</span>
+                        </button>
+                    ))}
+                </div>
                 <div ref={formTopRef} className="grid grid-cols-1 lg:grid-cols-12 gap-8 scroll-mt-24">
                     <div className="lg:col-span-5 xl:col-span-4 min-w-0">
                         <CertificateForm
+                            program={program}
                             formData={formData}
                             onFormChange={setFormData}
                             mode={mode}
@@ -228,28 +270,31 @@ export default function CertifyPage() {
                     <div className="lg:col-span-7 xl:col-span-8 min-w-0">
                         <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-4 sm:p-6 lg:sticky lg:top-6">
                             <h2 className="text-xl font-bold text-warm-white mb-6">Live Preview</h2>
-                            <CertificatePreview
-                                id={formData.id}
-                                candidateName={formData.candidateName}
-                                designation={formData.designation}
-                                domain={formData.domain}
-                                tenureStart={formData.tenureStart}
-                                tenureEnd={formData.tenureEnd}
-                                issueDate={formData.issueDate}
-                                showDownload={true}
-                                downloadBlockedReason={
-                                    isSaved
+                            {(() => {
+                                const shared = {
+                                    id: formData.id,
+                                    candidateName: formData.candidateName,
+                                    domain: formData.domain,
+                                    tenureStart: formData.tenureStart,
+                                    tenureEnd: formData.tenureEnd,
+                                    issueDate: formData.issueDate,
+                                    downloadBlockedReason: isSaved
                                         ? null
                                         : mode === "edit"
                                           ? "Save your changes to download the updated certificate."
-                                          : "Save the certificate first: its verify link only works once it's saved."
+                                          : "Save the certificate first: its verify link only works once it's saved.",
                                 }
-                            />
+                                return program === "acf" ? (
+                                    <AcfCertificate {...shared} />
+                                ) : (
+                                    <CertificatePreview {...shared} designation={formData.designation} />
+                                )
+                            })()}
                         </div>
                     </div>
                 </div>
 
-                <IssuedCertificates refreshKey={listRefreshKey} onEdit={startEdit} />
+                <IssuedCertificates program={program} refreshKey={listRefreshKey} onEdit={startEdit} />
             </main>
         </div>
     )

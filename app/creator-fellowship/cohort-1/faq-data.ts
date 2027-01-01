@@ -8,7 +8,7 @@ export const faqData: FAQItem[] = [
   {
     question: "What is the Ambixous Creator Fellowship?",
     answer:
-      "The Ambixous Creator Fellowship is a 13-week, cohort-based program designed to transform content creators into creator-entrepreneurs. It combines structured mentorship sessions, live projects against real brand briefs, and jury evaluations — mirroring the rigour of a top-tier business school, applied entirely to the creator economy.",
+      "The Ambixous Creator Fellowship is a 16-week, cohort-based program designed to transform content creators into creator-entrepreneurs. It combines structured mentorship sessions, live projects against real brand briefs, and jury evaluations — mirroring the rigour of a top-tier business school, applied entirely to the creator economy.",
   },
   {
     question: "Who is Cohort 01 designed for?",
@@ -23,7 +23,7 @@ export const faqData: FAQItem[] = [
   {
     question: "How long does the fellowship last?",
     answer:
-      "Cohort 01 ran from March 29 to July 19, 2026: 13 weeks of mentorship, projects and jury rounds, followed by the graduation retreat on July 18–19. Each week includes structured activities — mentorship sessions, independent project execution, and jury evaluations — designed to progressively build a professional creator portfolio.",
+      "Cohort 01 ran from March 29 to July 19, 2026: 16 weeks of mentorship, projects and jury rounds, followed by the graduation retreat on July 18–19. Each week includes structured activities — mentorship sessions, independent project execution, and jury evaluations — designed to progressively build a professional creator portfolio.",
   },
   {
     question: "How are the cross-domain teams structured?",
@@ -53,7 +53,7 @@ export const faqData: FAQItem[] = [
   {
     question: "What happens at the Grand Finale?",
     answer:
-      "The Grand Finale is the Founder × Creator MeetUp, held on July 18–19, 2026 as a Creators Retreat at Beri Farm, Manesar: a 24-hour graduation celebration with live shoots and non-stop content creation, capping 13 weeks of structured learning and execution.",
+      "The Grand Finale is the Founder × Creator MeetUp, held on July 18–19, 2026 as a Creators Retreat at Beri Farm, Manesar: a 24-hour graduation celebration with live shoots and non-stop content creation, capping 16 weeks of structured learning and execution.",
   },
   {
     question: "Who are the mentors and jury members?",
